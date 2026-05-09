@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>音付き運動タイマー</title>
+<style>
+  body {
+    font-family: sans-serif;
+    text-align: center;
+    background: #111;
+    color: #fff;
+    padding-top: 40px;
+  }
+  input {
+    font-size: 1.2em;
+    width: 80px;
+    margin: 5px;
+    text-align: center;
+  }
+  #timer {
+    font-size: 4em;
+    margin: 20px;
+  }
+  button {
+    font-size: 1.2em;
+    margin: 10px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+  }
+  .start { background: #28a745; color: white; }
+  .stop { background: #dc3545; color: white; }
+  .reset { background: #ffc107; color: black; }
+</style>
+</head>
+<body>
+
+<h1>🔊 インターバルタイマー</h1>
+
+<div>
+  運動(秒): <input id="work" type="number" value="30">
+  休憩(秒): <input id="rest" type="number" value="10">
+  セット数: <input id="sets" type="number" value="5">
+</div>
+
+<div id="mode">準備</div>
+<div id="timer">00:05</div>
+<div id="set">セット: 0 / 0</div>
+
+<button class="start" onclick="startTimer()">スタート</button>
+<button class="stop" onclick="stopTimer()">ストップ</button>
+<button class="reset" onclick="resetTimer()">リセット</button>
+
+<script>
+let interval;
+let timeLeft = 5;
+let isRunning = false;
+let isWork = true;
+let currentSet = 0;
+let totalSets = 0;
+let workTime, restTime;
+let isCountdown = true;
+
+// 🔊 音生成（ピッ音）
+function beep(freq = 800, duration = 150) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.frequency.value = freq;
+  osc.type = "sine";
+
+  osc.start();
+
+  gain.gain.setValueAtTime(1, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration / 1000);
+
+  osc.stop(ctx.currentTime + duration / 1000);
+}
+
+function updateDisplay() {
+  let min = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+  let sec = String(timeLeft % 60).padStart(2, '0');
+  document.getElementById("timer").textContent = `${min}:${sec}`;
+
+  if (isCountdown) {
+    document.getElementById("mode").textContent = "開始まで...";
+  } else {
+    document.getElementById("mode").textContent = isWork ? "運動中🔥" : "休憩中😌";
+  }
+
+  document.getElementById("set").textContent = `セット: ${currentSet} / ${totalSets}`;
+}
+
+function startTimer() {
+  if (isRunning) return;
+
+  workTime = parseInt(document.getElementById("work").value);
+  restTime = parseInt(document.getElementById("rest").value);
+  totalSets = parseInt(document.getElementById("sets").value);
+
+  isRunning = true;
+
+  interval = setInterval(() => {
+    timeLeft--;
+
+// 🔊 残り5秒は毎回カウント音
+if (timeLeft <= 5 && timeLeft > 0) {
+  beep(1000, 100);
+}
+
+// 🔊 半分のタイミングで1回だけ鳴らす
+let currentPhaseTime = isCountdown ? 5 : (isWork ? workTime : restTime);
+
+if (timeLeft === Math.floor(currentPhaseTime / 2)) {
+  beep(1000, 150);
+}
+
+    updateDisplay();
+
+    if (timeLeft <= 0) {
+      // 🔊 フェーズ切り替え音
+      beep(600, 300);
+
+      if (isCountdown) {
+        isCountdown = false;
+        isWork = true;
+        currentSet = 1;
+        timeLeft = workTime;
+      } else {
+        if (isWork) {
+          isWork = false;
+          timeLeft = restTime;
+        } else {
+          currentSet++;
+          if (currentSet > totalSets) {
+            stopTimer();
+            beep(1200, 500); // 終了音
+            alert("お疲れ！トレーニング完了💪");
+            return;
+          }
+          isWork = true;
+          timeLeft = workTime;
+        }
+      }
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  isRunning = false;
+  clearInterval(interval);
+}
+
+function resetTimer() {
+  stopTimer();
+  isCountdown = true;
+  currentSet = 0;
+  timeLeft = 5;
+  document.getElementById("timer").textContent = "00:05";
+  document.getElementById("mode").textContent = "準備";
+  document.getElementById("set").textContent = "セット: 0 / 0";
+}
+</script>
+
+</body>
+</html>
